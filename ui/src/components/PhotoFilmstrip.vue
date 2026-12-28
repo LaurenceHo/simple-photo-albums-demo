@@ -189,7 +189,7 @@ const onPointerMove = (event: PointerEvent) => {
     dragExceededThreshold = true;
     capturedPointerId = event.pointerId;
     // Keeps the drag tracking even if the pointer leaves the strip's bounds.
-    // Not implemented in every environment (notably jsdom), hence the guard.
+    // Not implemented in every environment, hence the guard.
     stripRef.value.setPointerCapture?.(event.pointerId);
   }
 };

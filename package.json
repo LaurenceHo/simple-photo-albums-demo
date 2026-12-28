@@ -2,6 +2,7 @@
   "name": "simple-photo-albums",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "workspaces": ["ui", "server"],
   "scripts": {
     "lint": "bun run --cwd ui lint && bun run --cwd server lint",

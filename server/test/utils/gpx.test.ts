@@ -320,7 +320,9 @@ describe('parseGpxToFeature', () => {
       // points survive - so measuring after simplification cannot reach this number.
       expect(feature.properties.pointCount).toBeLessThanOrEqual(MAX_TRACK_POINTS);
       expect(feature.properties.distanceKm).toBeGreaterThan(10_000);
-    });
+      // Coverage instrumentation alone takes this to ~4s, so under a full-suite run it
+      // overran Vitest's default 5s limit. Same ceiling as the other zig-zag test below.
+    }, 30_000);
   });
 
   /**

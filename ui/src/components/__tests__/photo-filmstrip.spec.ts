@@ -1,7 +1,7 @@
 import PhotoFilmstrip from '@/components/PhotoFilmstrip.vue';
 import type { Photo } from '@/schema';
-import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PHOTOS: Photo[] = [
   { key: 'album/photo1.jpg', url: 'https://cdn.test/album/photo1.jpg' },
@@ -11,9 +11,14 @@ const PHOTOS: Photo[] = [
 
 const SINGLE_PHOTO: Photo[] = [{ key: 'album/photo1.jpg', url: 'https://cdn.test/album/photo1.jpg' }];
 
+// Attached to the document because jsdom, like a browser, throws an InvalidStateError
+// when `setPointerCapture` is called on an element that is not connected.
+enableAutoUnmount(afterEach);
+
 const mountFilmstrip = (photos: Photo[] = PHOTOS, activeIndex = 0) =>
   mount(PhotoFilmstrip, {
     props: { photos, activeIndex },
+    attachTo: document.body,
   });
 
 /** Build a matchMedia mock whose `(prefers-reduced-motion: reduce)` query resolves to `matches`. */
@@ -380,8 +385,8 @@ describe('PhotoFilmstrip.vue', () => {
       // retarget the compatibility `click` event to the *capturing* element
       // (the strip) instead of whatever was actually under the pointer (a
       // thumbnail button) - so `@click` never fired on the button and clicking
-      // a thumbnail silently did nothing. jsdom does not implement
-      // setPointerCapture at all, so the retargeting bug itself cannot be
+      // a thumbnail silently did nothing. jsdom validates
+      // setPointerCapture but never retargets events, so the bug itself cannot be
       // reproduced here; these tests instead pin the property that prevents
       // it: capture is taken lazily, only once a real drag is confirmed.
 

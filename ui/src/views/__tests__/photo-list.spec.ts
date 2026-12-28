@@ -1,9 +1,9 @@
 import type { Album, Photo } from '@/schema';
 import PhotoList from '@/views/PhotoList.vue';
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import PrimeVue from 'primevue/config';
 import ToastService from 'primevue/toastservice';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { type RouteLocationNormalizedLoadedGeneric, useRoute } from 'vue-router';
 
@@ -122,6 +122,10 @@ const PHOTOS: Photo[] = Array.from({ length: 15 }, (_, i) => ({
   size: 1_234_567,
   lastModified: '2026-01-01T00:00:00.000Z',
 }));
+
+// The mocked stores are shared by every test, so a wrapper left mounted would re-render
+// (with its own, narrower stubs) whenever a later test changes one of their refs.
+enableAutoUnmount(afterEach);
 
 const mountPhotoList = () =>
   mount(PhotoList, {
