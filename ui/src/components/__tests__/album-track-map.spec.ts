@@ -1,6 +1,7 @@
 import AlbumTrackMap from '@/components/AlbumTrackMap.vue';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import PrimeVue from 'primevue/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, type Ref } from 'vue';
 
@@ -22,6 +23,11 @@ const mapCalls = vi.hoisted(() => ({
   markers: [] as Array<[number, number]>,
   removeSource: [] as string[],
   fitBounds: [] as unknown[],
+  /** Options passed with each `fitBounds`, for the padding assertions. */
+  fitBoundsOptions: [] as unknown[],
+  addImage: [] as Array<{ id: string; options: unknown }>,
+  /** Layer and source removals in the order they happened. */
+  removals: [] as string[],
   setData: [] as unknown[],
   setPaintProperty: [] as Array<{ layer: string; property: string; value: unknown }>,
   removed: 0,
@@ -88,7 +94,9 @@ vi.mock('mapbox-gl', () => ({
           cb(null, {});
         }),
         hasImage: vi.fn(() => false),
-        addImage: vi.fn(),
+        addImage: vi.fn((id: string, _image: unknown, options: unknown) => {
+          mapCalls.addImage.push({ id, options });
+        }),
         getCanvas: vi.fn(() => ({ style: {} })),
         easeTo: vi.fn(),
         setLayoutProperty: vi.fn((layer: string, property: string, value: unknown) => {
@@ -98,12 +106,17 @@ vi.mock('mapbox-gl', () => ({
         removeLayer: vi.fn((id: string) => {
           existingLayers.delete(id);
           mapCalls.removeLayer.push(id);
+          mapCalls.removals.push(id);
         }),
         removeSource: vi.fn((id: string) => {
           existingSources.delete(id);
           mapCalls.removeSource.push(id);
+          mapCalls.removals.push(id);
         }),
-        fitBounds: vi.fn((bounds: unknown) => mapCalls.fitBounds.push(bounds)),
+        fitBounds: vi.fn((bounds: unknown, options: unknown) => {
+          mapCalls.fitBounds.push(bounds);
+          mapCalls.fitBoundsOptions.push(options);
+        }),
         setPaintProperty: vi.fn((layer: string, property: string, value: unknown) => {
           mapCalls.setPaintProperty.push({ layer, property, value });
         }),
@@ -235,6 +248,9 @@ const resetMapState = () => {
   mapCalls.removeLayer = [];
   mapCalls.removeSource = [];
   mapCalls.fitBounds = [];
+  mapCalls.fitBoundsOptions = [];
+  mapCalls.removals = [];
+  mapCalls.addImage = [];
   mapCalls.setData = [];
   mapCalls.setPaintProperty = [];
   mapCalls.removed = 0;
@@ -257,7 +273,7 @@ const resetMapState = () => {
 };
 
 const mountMap = async () => {
-  const wrapper = mount(AlbumTrackMap);
+  const wrapper = mount(AlbumTrackMap, { global: { plugins: [PrimeVue] } });
   mounted.push(wrapper);
   await nextTick();
   await nextTick();
@@ -333,22 +349,44 @@ describe('AlbumTrackMap', () => {
       ];
     });
 
-    it('adds one source and one layer per track', async () => {
+    it('adds one source, a line and its direction arrows per track', async () => {
       await mountMap();
 
       expect(mapCalls.addSource.map((call) => call.id)).toEqual(['track-day-1', 'track-day-2']);
       expect(mapCalls.addLayer.map((spec) => spec['id'])).toEqual([
         'track-line-day-1',
+        'track-arrows-day-1',
         'track-line-day-2',
+        'track-arrows-day-2',
       ]);
+    });
+
+    it('draws the arrows along the line without letting Mapbox flip them', async () => {
+      await mountMap();
+
+      const arrows = mapCalls.addLayer.find((spec) => spec['id'] === 'track-arrows-day-1');
+      expect(arrows).toMatchObject({
+        type: 'symbol',
+        source: 'track-day-1',
+        layout: { 'symbol-placement': 'line', 'icon-keep-upright': false },
+      });
+    });
+
+    it('registers the image the arrow layer asks for', async () => {
+      await mountMap();
+
+      const arrows = mapCalls.addLayer.find((spec) => spec['id'] === 'track-arrows-day-1');
+      const icon = (arrows?.['layout'] as Record<string, unknown>)['icon-image'];
+      // Mapbox draws nothing, and throws nothing, for an image it was never given.
+      expect(mapCalls.addImage).toContainEqual({ id: icon, options: { pixelRatio: 2 } });
     });
 
     it('colours each line from the manifest, so it matches the legend swatch', async () => {
       await mountMap();
 
-      const colours = mapCalls.addLayer.map(
-        (spec) => (spec['paint'] as Record<string, unknown>)['line-color'],
-      );
+      const colours = mapCalls.addLayer
+        .filter((spec) => spec['type'] === 'line')
+        .map((spec) => (spec['paint'] as Record<string, unknown>)['line-color']);
       expect(colours).toEqual(['#0072B2', '#D55E00']);
     });
 
@@ -362,9 +400,7 @@ describe('AlbumTrackMap', () => {
     it('repaints a line whose manifest colour changed', async () => {
       await mountMap();
 
-      const [first, second] = storeState.renderableTracks.value as Array<
-        Record<string, unknown>
-      >;
+      const [first, second] = storeState.renderableTracks.value as Array<Record<string, unknown>>;
       // What the manifest returns after the track ahead of these two is deleted.
       storeState.renderableTracks.value = [
         { ...first, colour: '#009E73' },
@@ -377,7 +413,7 @@ describe('AlbumTrackMap', () => {
         { layer: 'track-line-day-2', property: 'line-color', value: '#CC79A7' },
       ]);
       // Re-colouring must not rebuild the layer - that would drop the viewer's toggles.
-      expect(mapCalls.addLayer).toHaveLength(2);
+      expect(mapCalls.addLayer).toHaveLength(4);
     });
 
     it('fits bounds once, across every visible track', async () => {
@@ -398,8 +434,8 @@ describe('AlbumTrackMap', () => {
       storeState.renderableTracks.value = [storeState.renderableTracks.value[0]];
       await nextTick();
 
-      expect(mapCalls.removeLayer).toEqual(['track-line-day-2']);
-      expect(mapCalls.removeSource).toEqual(['track-day-2']);
+      // Source last: Mapbox refuses to remove one that a layer still uses.
+      expect(mapCalls.removals).toEqual(['track-line-day-2', 'track-arrows-day-2', 'track-day-2']);
     });
 
     it('does not re-add a track that is still visible', async () => {
@@ -424,6 +460,87 @@ describe('AlbumTrackMap', () => {
       // Refitting on every change would yank the viewport away from wherever the viewer
       // had panned to.
       expect(mapCalls.fitBounds).toHaveLength(1);
+    });
+  });
+
+  describe('elevation profile', () => {
+    const climb = {
+      trackId: 'day-1',
+      colour: '#0072B2',
+      feature: feature([
+        [174.76, -36.85, 100],
+        [174.78, -36.87, 450],
+      ]),
+    };
+
+    beforeEach(() => {
+      storeState.hasTracks.value = true;
+    });
+
+    it('is shown for a track with elevation, outside the element Mapbox owns', async () => {
+      storeState.renderableTracks.value = [climb];
+      const wrapper = await mountMap();
+
+      expect(wrapper.find('[data-test-id="elevation-max"]').text()).toBe('450 m');
+      expect(
+        wrapper.find('[data-test-id="track-map"] [data-test-id="elevation-profile"]').exists(),
+      ).toBe(false);
+    });
+
+    it('is absent when no track recorded elevation', async () => {
+      storeState.renderableTracks.value = [renderable('day-1')];
+      const wrapper = await mountMap();
+
+      expect(wrapper.find('[data-test-id="elevation-profile"]').exists()).toBe(false);
+    });
+
+    it('goes away when its track is hidden', async () => {
+      storeState.renderableTracks.value = [climb];
+      const wrapper = await mountMap();
+
+      storeState.renderableTracks.value = [];
+      await nextTick();
+
+      expect(wrapper.find('[data-test-id="elevation-profile"]').exists()).toBe(false);
+    });
+
+    it('labels the track as the legend does', async () => {
+      storeState.legend.value = [{ trackId: 'day-1', label: 'Day One', visible: true }];
+      storeState.renderableTracks.value = [climb];
+      const wrapper = await mountMap();
+
+      expect(
+        wrapper.find('[data-test-id="elevation-profile"] [role="img"]').attributes('aria-label'),
+      ).toContain('Day One');
+    });
+
+    it('keeps the tracks clear of the panel when framing the map', async () => {
+      storeState.renderableTracks.value = [climb];
+      await mountMap();
+      // jsdom's window is 1024px wide, which is where the panel starts to float.
+      expect(mapCalls.fitBoundsOptions[0]).toMatchObject({
+        padding: { top: 190, left: 48 },
+        retainPadding: false,
+      });
+    });
+
+    it('leaves no room for a panel that is not there', async () => {
+      storeState.renderableTracks.value = [renderable('day-1')];
+      await mountMap();
+
+      expect(mapCalls.fitBoundsOptions[0]).toMatchObject({ padding: { top: 48 } });
+    });
+
+    it('leaves no room for a panel that sits below the map on a small screen', async () => {
+      vi.stubGlobal('innerWidth', 800);
+      try {
+        storeState.renderableTracks.value = [climb];
+        await mountMap();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
+      expect(mapCalls.fitBoundsOptions[0]).toMatchObject({ padding: { top: 48 } });
     });
   });
 
@@ -736,17 +853,17 @@ describe('AlbumTrackMap photo pins', () => {
    * were not, which is exactly the gap these tests close.
    */
   describe('stacking pins above the track lines', () => {
-    it('moves existing track lines beneath the pins once the pin layer exists', async () => {
+    it('moves existing track lines and arrows beneath the pins once the pin layer exists', async () => {
       storeState.hasTracks.value = true;
       storeState.renderableTracks.value = [renderable('day-1')];
       storeState.photosInAlbum.value = [pinnedPhoto('one.jpg', -36.85, 174.76)];
 
       await mountMap();
 
-      expect(mapCalls.moveLayer).toContainEqual({
-        id: 'track-line-day-1',
-        beforeId: PIN_CLUSTER_LAYER,
-      });
+      expect(mapCalls.moveLayer).toEqual([
+        { id: 'track-line-day-1', beforeId: PIN_CLUSTER_LAYER },
+        { id: 'track-arrows-day-1', beforeId: PIN_CLUSTER_LAYER },
+      ]);
     });
 
     it('anchors a track re-added after the pins beneath them', async () => {
@@ -762,10 +879,10 @@ describe('AlbumTrackMap photo pins', () => {
       storeState.renderableTracks.value = [renderable('day-1'), renderable('day-2')];
       await nextTick();
 
-      expect(mapCalls.addLayerAnchors).toContainEqual({
-        id: 'track-line-day-2',
-        beforeId: PIN_CLUSTER_LAYER,
-      });
+      expect(mapCalls.addLayerAnchors).toEqual([
+        { id: 'track-line-day-2', beforeId: PIN_CLUSTER_LAYER },
+        { id: 'track-arrows-day-2', beforeId: PIN_CLUSTER_LAYER },
+      ]);
     });
 
     it('still adds a track with no anchor when the album has no pins', async () => {
@@ -863,9 +980,9 @@ describe('AlbumTrackMap photo pins', () => {
       await nextTick();
 
       expect(mapCalls.setLayoutProperty.filter((call) => call.value === 'none')).toHaveLength(3);
-      expect(wrapper.find('[data-test-id="photo-pins-legend-item"]').attributes('aria-pressed')).toBe(
-        'false',
-      );
+      expect(
+        wrapper.find('[data-test-id="photo-pins-legend-item"]').attributes('aria-pressed'),
+      ).toBe('false');
     });
 
     it('offers no pins toggle for an album whose photos have no coordinates', async () => {
@@ -903,9 +1020,10 @@ describe('AlbumTrackMap photo pins respect the toggle as they are created', () =
 
   /** The `layout.visibility` the named layer was created with. */
   const visibilityOf = (layerId: string) =>
-    (mapCalls.addLayer.find((layer) => layer['id'] === layerId)?.['layout'] as
-      | Record<string, unknown>
-      | undefined)?.['visibility'];
+    (
+      mapCalls.addLayer.find((layer) => layer['id'] === layerId)?.['layout'] as
+        Record<string, unknown> | undefined
+    )?.['visibility'];
 
   afterEach(() => {
     mounted.splice(0).forEach((wrapper) => wrapper.unmount());

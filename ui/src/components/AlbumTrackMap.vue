@@ -18,17 +18,17 @@
          worth drawing, so this is not guarded on `hasTracks` alone. -->
     <div
       v-else-if="!hasAnythingToMap"
-      class="text-surface-500 dark:text-surface-400 flex h-64 w-full items-center justify-center rounded-md border border-dashed border-surface-300 dark:border-surface-700 p-6 text-center"
+      class="text-surface-500 dark:text-surface-400 border-surface-300 dark:border-surface-700 flex h-64 w-full items-center justify-center rounded-md border border-dashed p-6 text-center"
       data-test-id="track-map-empty"
     >
       <p>
-        Nothing to map for this album yet — no GPS tracks, no photos with a location, and no
-        album location.<br />
+        Nothing to map for this album yet — no GPS tracks, no photos with a location, and no album
+        location.<br />
         <!-- Only an admin can act on this, and telling a visitor to use a control they
              cannot see is worse than saying nothing. -->
         <span v-if="isAdmin" class="text-sm">
-          Add a track from Edit album &rsaquo; GPS tracks, set a location from Edit album, or
-          use Scan photo locations.
+          Add a track from Edit album &rsaquo; GPS tracks, set a location from Edit album, or use
+          Scan photo locations.
         </span>
       </p>
     </div>
@@ -52,13 +52,23 @@
         <!-- A named `<section>` is a region landmark, so a screen reader can jump to the map
              and announce it. Previously a `div` with `role="group"`, which is weaker (group
              is not a landmark) and is the ARIA role semantic HTML already covers. -->
-        <section
-          :id="mapId"
-          ref="mapContainer"
-          aria-label="Album GPS track map"
-          class="h-[60vh] w-full grow rounded-md lg:h-[70vh]"
-          data-test-id="track-map"
-        ></section>
+        <div class="relative flex min-w-0 grow flex-col gap-3">
+          <section
+            :id="mapId"
+            ref="mapContainer"
+            aria-label="Album GPS track map"
+            class="h-[60vh] w-full grow rounded-md lg:h-[70vh] lg:grow-0"
+            data-test-id="track-map"
+          ></section>
+
+          <!-- Beside the map container, not inside it: Mapbox owns that element's children.
+               Floats over the map where there is room, and sits below it on small screens. -->
+          <ElevationProfile
+            v-if="elevationTracks.length"
+            :tracks="elevationTracks"
+            class="lg:absolute lg:top-3 lg:left-3 lg:z-10 lg:w-72"
+          />
+        </div>
 
         <ul
           v-if="legend.length || hasPinnedPhotos"
@@ -82,9 +92,7 @@
               <IconMapPin :size="12" aria-hidden="true" class="shrink-0 text-[#637A90]" />
               <span class="min-w-0 grow">
                 <span class="text-surface-900 dark:text-surface-300 block truncate">Photos</span>
-                <small class="text-surface-400">
-                  {{ pinnedPhotos.length }} with a location
-                </small>
+                <small class="text-surface-400"> {{ pinnedPhotos.length }} with a location </small>
               </span>
             </button>
           </li>
@@ -126,9 +134,16 @@
 </template>
 
 <script lang="ts" setup>
+import ElevationProfile, { type ElevationTrack } from '@/components/ElevationProfile.vue';
+import useDevice from '@/composables/use-device';
 import type { Photo } from '@/schema';
 import type { RenderableTrack } from '@/stores/gps-track';
 import { useAlbumStore, useGpsTrackStore, usePhotoStore, useUserConfigStore } from '@/stores';
+import {
+  createDirectionArrowImage,
+  DIRECTION_ARROW_PIXEL_RATIO,
+} from '@/utils/direction-arrow-image';
+import { buildElevationProfile } from '@/utils/elevation-profile';
 import { photoFileName, thumbnailUrl } from '@/utils/photo-url';
 import { IconMapPin } from '@tabler/icons-vue';
 import type { FeatureCollection, Point } from 'geojson';
@@ -143,6 +158,7 @@ const { toggleTrack } = gpsTrackStore;
 const { currentAlbum } = storeToRefs(useAlbumStore());
 const { photosInAlbum } = storeToRefs(usePhotoStore());
 const { isAdmin } = storeToRefs(useUserConfigStore());
+const { isLargeDevice } = useDevice();
 const router = useRouter();
 const route = useRoute();
 
@@ -198,9 +214,7 @@ const place = computed(() => currentAlbum.value.place);
  * drops the same marker. That only holds if an album with a location but no track and no
  * located photo still renders the map, so `place` has to keep the panel alive on its own.
  */
-const hasAnythingToMap = computed(
-  () => hasTracks.value || hasPinnedPhotos.value || !!place.value,
-);
+const hasAnythingToMap = computed(() => hasTracks.value || hasPinnedPhotos.value || !!place.value);
 
 /**
  * The pin layer's data.
@@ -219,6 +233,16 @@ const photoGeoJson = computed<FeatureCollection<Point>>(() => ({
     },
   })),
 }));
+
+/** Visible tracks that recorded elevation. Many GPX files do not, and those have no profile. */
+const elevationTracks = computed<ElevationTrack[]>(() =>
+  renderableTracks.value.flatMap(({ trackId, colour, feature }) => {
+    const profile = buildElevationProfile(feature);
+    if (!profile) return [];
+    const label = legend.value.find((item) => item.trackId === trackId)?.label ?? trackId;
+    return [{ trackId, label, colour, profile }];
+  }),
+);
 
 /**
  * Unique per instance. `PhotoLocationMap` already takes this precaution because the
@@ -245,6 +269,16 @@ let hasFittedBounds = false;
 
 const sourceId = (trackId: string) => `track-${trackId}`;
 const layerId = (trackId: string) => `track-line-${trackId}`;
+const arrowLayerId = (trackId: string) => `track-arrows-${trackId}`;
+/** A track's layers, bottom first. */
+const layerIds = (trackId: string) => [layerId(trackId), arrowLayerId(trackId)];
+
+const ARROW_IMAGE = 'track-direction-arrow';
+
+/** Space kept clear around the tracks when the map is first framed, in pixels. */
+const FIT_PADDING = 48;
+/** The same, along the top edge when the elevation panel is floating over it. */
+const FIT_PADDING_UNDER_PANEL = 190;
 
 /**
  * Bounds covering every track line **and** every photo pin.
@@ -274,8 +308,7 @@ const boundsOf = (tracks: RenderableTrack[]): LngLatBoundsLike | null => {
     const geometry = feature?.geometry;
     if (!geometry) continue;
 
-    const lines =
-      geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+    const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
 
     for (const line of lines) {
       for (const position of line) {
@@ -310,15 +343,28 @@ const fitBoundsOnce = (mapInstance: Map) => {
 
   const bounds = boundsOf(tracks);
   if (bounds) {
-    mapInstance.fitBounds(bounds, { padding: 48, duration: 0, maxZoom: 15 });
+    const isUnderPanel = isLargeDevice.value && elevationTracks.value.length > 0;
+    mapInstance.fitBounds(bounds, {
+      padding: {
+        top: isUnderPanel ? FIT_PADDING_UNDER_PANEL : FIT_PADDING,
+        right: FIT_PADDING,
+        bottom: FIT_PADDING,
+        left: FIT_PADDING,
+      },
+      // Otherwise Mapbox keeps this padding for every later camera move, and clicking a
+      // photo cluster would centre it off to one side.
+      retainPadding: false,
+      duration: 0,
+      maxZoom: 15,
+    });
     hasFittedBounds = true;
   }
 };
 
 /**
- * One source and one layer per track, reconciled against `renderableTracks`.
+ * One source and two layers (line, direction arrows) per track, reconciled against `renderableTracks`.
  *
- * A track the viewer has toggled off leaves that set, so its layer and source are removed
+ * A track the viewer has toggled off leaves that set, so its layers and source are removed
  * here and rebuilt when it comes back. That is simpler than a data-driven filter over a
  * merged collection, and it means a track that has not loaded yet simply has no layer
  * rather than an empty entry in a shared source. Rebuilding costs nothing worth avoiding:
@@ -349,9 +395,15 @@ const syncTrackLayers = (mapInstance: Map) => {
   fitBoundsOnce(mapInstance);
 };
 
-/** Drop one track's layer and source, tolerating either already being gone. */
+/**
+ * Drop one track's layers and source, tolerating any already being gone.
+ *
+ * Layers first: Mapbox refuses to remove a source that a layer still uses.
+ */
 const removeTrack = (mapInstance: Map, trackId: string) => {
-  if (mapInstance.getLayer(layerId(trackId))) mapInstance.removeLayer(layerId(trackId));
+  for (const id of layerIds(trackId)) {
+    if (mapInstance.getLayer(id)) mapInstance.removeLayer(id);
+  }
   if (mapInstance.getSource(sourceId(trackId))) mapInstance.removeSource(sourceId(trackId));
 };
 
@@ -393,6 +445,31 @@ const drawTrack = (mapInstance: Map, track: RenderableTrack, anchor: string | un
         'line-color': colour,
         'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2, 12, 3.5, 16, 5],
         'line-opacity': 0.85,
+      },
+    },
+    anchor,
+  );
+
+  // Arrows follow the order of the coordinates, which is the order they were recorded.
+  // Overlap stays off (the default), so where an outbound and a return track share a path
+  // their arrows are thinned out instead of being drawn on top of each other.
+  if (!mapInstance.hasImage(ARROW_IMAGE)) {
+    mapInstance.addImage(ARROW_IMAGE, createDirectionArrowImage(), {
+      pixelRatio: DIRECTION_ARROW_PIXEL_RATIO,
+    });
+  }
+  mapInstance.addLayer(
+    {
+      id: arrowLayerId(trackId),
+      type: 'symbol',
+      source: sourceId(trackId),
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 120,
+        'icon-image': ARROW_IMAGE,
+        // Already the default, but stated because the arrows rely on it: "upright" would
+        // flip them on westbound stretches and point them backwards.
+        'icon-keep-upright': false,
       },
     },
     anchor,
@@ -489,7 +566,7 @@ const syncPhotoPins = (mapInstance: Map) => {
 };
 
 /**
- * Move every existing track line beneath the pin anchor.
+ * Move every existing track line and its arrows beneath the pin anchor.
  *
  * `moveLayer(id, beforeId)` rather than a remove-and-re-add: the sources and their data
  * stay exactly as they are, so this costs nothing and cannot drop a track.
@@ -498,8 +575,8 @@ const restackTrackLayers = (mapInstance: Map) => {
   if (!mapInstance.getLayer(PIN_ANCHOR_LAYER)) return;
 
   for (const trackId of renderedTrackIds) {
-    if (mapInstance.getLayer(layerId(trackId))) {
-      mapInstance.moveLayer(layerId(trackId), PIN_ANCHOR_LAYER);
+    for (const id of layerIds(trackId)) {
+      if (mapInstance.getLayer(id)) mapInstance.moveLayer(id, PIN_ANCHOR_LAYER);
     }
   }
 };

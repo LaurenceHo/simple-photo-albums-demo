@@ -21,17 +21,33 @@ export const mockTrackFeature = {
     name: 'Day 1',
     startTime: '2026-04-12T08:00:00Z',
     endTime: '2026-04-12T09:30:00Z',
-    distanceKm: 8.4,
-    pointCount: 3,
+    distanceKm: 6.4,
+    pointCount: 9,
     simplified: false,
   },
   geometry: {
     type: 'LineString',
     coordinates: [
-      [174.76, -36.85],
-      [174.77, -36.86],
-      [174.78, -36.87],
+      [174.76, -36.85, 12],
+      [174.768, -36.852, 40],
+      [174.772, -36.858, 95],
+      [174.768, -36.864, 150],
+      [174.774, -36.869, 240],
+      [174.784, -36.87, 310],
+      [174.79, -36.876, 385],
+      [174.786, -36.883, 420],
+      [174.794, -36.886, 396],
     ],
+  },
+};
+
+/** Day 2 walks day 1's path back, so the two tracks' direction arrows must disagree. */
+export const mockReturnTrackFeature = {
+  ...mockTrackFeature,
+  properties: { ...mockTrackFeature.properties, name: 'Day 2 (back)' },
+  geometry: {
+    ...mockTrackFeature.geometry,
+    coordinates: [...mockTrackFeature.geometry.coordinates].reverse(),
   },
 };
 
@@ -56,14 +72,14 @@ export const getGpsTracks = http.get('*/albums/:albumId/gps-tracks', async ({ pa
   });
 });
 
-export const getGpsTrack = http.get('*/albums/:albumId/gps-tracks/:trackId', async () => {
+export const getGpsTrack = http.get('*/albums/:albumId/gps-tracks/:trackId', async ({ params }) => {
   await delay();
 
   return HttpResponse.json({
     code: 200,
     status: 'Success',
     message: 'ok',
-    data: mockTrackFeature,
+    data: params['trackId'] === '2026-04-13-day-2' ? mockReturnTrackFeature : mockTrackFeature,
   });
 });
 
