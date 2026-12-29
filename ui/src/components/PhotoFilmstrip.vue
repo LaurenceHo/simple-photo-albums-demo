@@ -14,7 +14,7 @@
     @pointermove="onPointerMove"
     @pointerup="endDrag"
   >
-    <button
+    <Button
       v-for="(photo, index) in photos"
       :key="photo.key"
       :ref="(el) => setThumbnailRef(el, index)"
@@ -24,11 +24,11 @@
         'h-16 w-24 shrink-0 overflow-hidden rounded ring-2 ring-offset-2 ring-offset-black transition-opacity sm:h-24 sm:w-36',
         index === activeIndex
           ? 'ring-primary-400'
-          : 'ring-transparent opacity-60 hover:opacity-100',
+          : 'opacity-60 ring-transparent hover:opacity-100',
       ]"
       :tabindex="index === activeIndex ? 0 : -1"
       data-test-id="filmstrip-thumbnail"
-      type="button"
+      unstyled
       @click="onThumbnailClick(index)"
     >
       <!--
@@ -52,13 +52,14 @@
         draggable="false"
         loading="lazy"
       />
-    </button>
+    </Button>
   </div>
 </template>
 
 <script lang="ts" setup>
 import type { Photo } from '@/schema';
 import { filmstripThumbnailUrl, photoFileName } from '@/utils/photo-url';
+import Button from 'primevue/button';
 import type { ComponentPublicInstance } from 'vue';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -83,7 +84,10 @@ const emits = defineEmits<{
 const thumbnailRefs = ref<(HTMLButtonElement | null)[]>([]);
 
 const setThumbnailRef = (el: Element | ComponentPublicInstance | null, index: number) => {
-  thumbnailRefs.value[index] = el instanceof HTMLButtonElement ? el : null;
+  // A ref on a component yields its instance, not its element - PrimeVue's `Button`
+  // has to be unwrapped or every entry is null and nothing ever scrolls into view.
+  const element: unknown = el && '$el' in el ? el.$el : el;
+  thumbnailRefs.value[index] = element instanceof HTMLButtonElement ? element : null;
 };
 
 const scrollThumbnailIntoView = (index: number, behavior: ScrollBehavior) => {

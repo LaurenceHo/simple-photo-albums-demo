@@ -5,14 +5,7 @@
         <IconDotsVertical :size="24" />
       </template>
     </Button>
-    <Menu ref="menu" :model="menuItems" :popup="true">
-      <template #item="{ item }">
-        <button class="flex items-center p-2">
-          <component :is="item.icon" :size="24" />
-          <span class="ml-2">{{ item.label }}</span>
-        </button>
-      </template>
-    </Menu>
+    <Menu ref="menu" :model="menuItems" :popup="true" />
     <Dialog
       v-model:visible="deleteAlbumDialog"
       class="w-[450px]"
@@ -130,12 +123,12 @@ const confirmDeleteAlbum = (e: MouseEvent) => {
 const menuItems = [
   {
     label: 'Edit Album',
-    icon: IconEdit as unknown as string,
+    icon: IconEdit,
     command: setAlbum,
   },
   {
     label: 'Delete Album',
-    icon: IconTrash as unknown as string,
+    icon: IconTrash,
     command: () => (deleteAlbumDialog.value = true),
   },
 ];

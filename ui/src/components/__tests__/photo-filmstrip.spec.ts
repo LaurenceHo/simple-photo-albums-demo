@@ -1,6 +1,7 @@
 import PhotoFilmstrip from '@/components/PhotoFilmstrip.vue';
 import type { Photo } from '@/schema';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import PrimeVue from 'primevue/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PHOTOS: Photo[] = [
@@ -18,6 +19,7 @@ enableAutoUnmount(afterEach);
 const mountFilmstrip = (photos: Photo[] = PHOTOS, activeIndex = 0) =>
   mount(PhotoFilmstrip, {
     props: { photos, activeIndex },
+    global: { plugins: [PrimeVue] },
     attachTo: document.body,
   });
 

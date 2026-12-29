@@ -6,18 +6,21 @@
     data-test-id="photo-item"
   >
     <!--
-      A real <button>, not a click-handling <img>: the image alone is not
+      A real button, not a click-handling <img>: the image alone is not
       focusable and ignores Enter/Space, which made the lightbox mouse-only. It
       wraps only the image and stays a *sibling* of the admin overlay below -
       that overlay contains buttons of its own, and a <button> inside a <button>
       is invalid HTML that browsers reparent, dropping the inner control out of
       the tab order.
+
+      `unstyled` because the image is the whole control: the theme's padding,
+      background and hover colour would all show around it.
     -->
-    <button
+    <Button
       :aria-label="`View ${photoId}`"
       class="focus-visible:outline-primary-400 block h-full w-full cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
       data-test-id="open-photo-button"
-      type="button"
+      unstyled
       @click="goToPhotoDetail"
     >
       <img
@@ -31,7 +34,7 @@
         decoding="async"
         @load="onThumbnailLoad"
       />
-    </button>
+    </Button>
     <div
       v-if="isAdmin"
       class="photo-top-button-container absolute top-0 right-0 left-0 flex justify-between"
@@ -69,11 +72,11 @@
     <!-- A button for the same reason as the grid cell above: the list view is
          the other way into the lightbox, so leaving it a click-handling <div>
          would keep that route mouse-only. -->
-    <button
+    <Button
       :aria-label="`View ${photoId}`"
       class="focus-visible:outline-primary-400 relative shrink-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
       data-test-id="open-photo-button"
-      type="button"
+      unstyled
       @click="goToPhotoDetail"
     >
       <SquareImage
@@ -82,7 +85,7 @@
         :size="thumbnailSize"
         :src="detailThumbnailUrl(photo['url'], thumbnailSize)"
       />
-    </button>
+    </Button>
     <div class="ml-3 min-w-0 grow" @click="selectPhoto(photo['key'])">
       <div class="text-surface-900 dark:text-surface-300 truncate text-lg">{{ photoId }}</div>
       <div class="text-surface-400 dark:text-surface-500 text-sm">{{ lastModified }}</div>
@@ -101,7 +104,12 @@ import { useDevice, usePhotoAspectRatios } from '@/composables';
 import type { Photo } from '@/schema';
 import { useAlbumStore, usePhotoStore, useUserConfigStore } from '@/stores';
 import { formatFileSize, stripExtension } from '@/utils/helper';
-import { detailThumbnailUrl, photoFileName, thumbnailSrcSet, thumbnailUrl } from '@/utils/photo-url';
+import {
+  detailThumbnailUrl,
+  photoFileName,
+  thumbnailSrcSet,
+  thumbnailUrl,
+} from '@/utils/photo-url';
 import { IconCircleCheckFilled, IconInfoCircle } from '@tabler/icons-vue';
 import { storeToRefs } from 'pinia';
 import Button from 'primevue/button';

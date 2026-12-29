@@ -207,6 +207,20 @@ describe('CreateAlbum', () => {
     expect(wrapper.find('[data-test-id="input-album-desc"]').exists()).toBe(true);
   });
 
+  it('points every label at the control it names', () => {
+    const wrapper = mountComponent();
+    const labels = wrapper.findAll('label[for]');
+
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      const control = wrapper.find(`[id="${label.attributes('for')}"]`);
+      expect(control.exists(), label.text()).toBe(true);
+      expect(control.element.matches('input, textarea, [role="combobox"]'), label.text()).toBe(
+        true,
+      );
+    }
+  });
+
   it('validates required fields before submission', async () => {
     const wrapper = mountComponent();
     const submitButton = wrapper.find('[data-test-id="submit-album-button"]');

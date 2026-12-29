@@ -17,9 +17,16 @@
           <span class="ml-2">{{ fileType }}</span>
         </div>
         <div class="mt-1 flex items-center justify-between">
-          <small v-if="v$.$invalid" class="text-red-600">
+          <Message
+            v-if="v$.$invalid"
+            aria-live="polite"
+            role="status"
+            severity="error"
+            size="small"
+            variant="simple"
+          >
             {{ v$.$silentErrors[0]?.$message }}
-          </small>
+          </Message>
           <small class="ml-auto text-gray-500">{{ newPhotoNameWithoutExtension.length }}/30</small>
         </div>
       </div>
@@ -60,7 +67,7 @@ import { useMutation } from '@tanstack/vue-query';
 import { useVuelidate } from '@vuelidate/core';
 import { helpers, maxLength, minLength, required } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
-import { Button, Dialog, InputText } from 'primevue';
+import { Button, Dialog, InputText, Message } from 'primevue';
 import { useToast } from 'primevue/usetoast';
 import { isEmpty } from 'radash';
 import { computed, ref, toRefs, watch } from 'vue';

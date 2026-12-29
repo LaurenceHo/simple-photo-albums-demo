@@ -212,7 +212,14 @@
             <i v-for="n in 6" :key="`spacer-${n}`" aria-hidden="true" class="photo-cell-spacer" />
           </template>
         </div>
-        <h2 v-if="photosInAlbum.length === 0">No results.</h2>
+        <Message
+          v-if="photosInAlbum.length === 0"
+          aria-live="polite"
+          role="status"
+          severity="secondary"
+        >
+          No results.
+        </Message>
       </template>
       <ScrollTop />
     </div>
@@ -295,7 +302,7 @@ import {
 } from '@tabler/icons-vue';
 import { MAX_PHOTOS_PER_ALBUM } from '@/utils/photo-limits';
 import { storeToRefs } from 'pinia';
-import { Button, ScrollTop, SelectButton, Tag, Toolbar } from 'primevue';
+import { Button, Message, ScrollTop, SelectButton, Tag, Toolbar } from 'primevue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 

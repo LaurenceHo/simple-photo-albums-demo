@@ -1,8 +1,10 @@
 import { primeVueOptions } from '@/primevue-config';
 import { mount } from '@vue/test-utils';
+import Accordion from 'primevue/accordion';
 import AutoComplete from 'primevue/autocomplete';
 import Button from 'primevue/button';
 import Card from 'primevue/card';
+import Carousel from 'primevue/carousel';
 import Checkbox from 'primevue/checkbox';
 import PrimeVue from 'primevue/config';
 import Divider from 'primevue/divider';
@@ -30,9 +32,11 @@ import type { Component } from 'vue';
  */
 const COMPONENTS: ReadonlyArray<readonly [name: string, component: Component, rootClass: string]> =
   [
+    ['Accordion', Accordion, '.p-accordion'],
     ['AutoComplete', AutoComplete, '.p-autocomplete'],
     ['Button', Button, '.p-button'],
     ['Card', Card, '.p-card'],
+    ['Carousel', Carousel, '.p-carousel'],
     ['Checkbox', Checkbox, '.p-checkbox'],
     ['Divider', Divider, '.p-divider'],
     ['InputText', InputText, '.p-inputtext'],

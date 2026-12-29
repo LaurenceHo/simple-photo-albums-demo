@@ -61,6 +61,14 @@ export const primeVueOptions: PrimeVueConfigurationWithLicense = {
       },
     },
   },
+  // PrimeVue's default menu rows are 29px tall with 14px icons; these are the sizes the
+  // app's menus have always had, and an easier target on a touch screen.
+  pt: {
+    menu: {
+      itemLink: 'p-2',
+      itemIcon: 'size-6',
+    },
+  },
   zIndex: {
     modal: 1100,
     overlay: 1200,

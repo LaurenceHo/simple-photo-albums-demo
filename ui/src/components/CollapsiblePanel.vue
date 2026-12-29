@@ -1,39 +1,38 @@
 <template>
-  <div
-    class="border-surface-200 dark:border-surface-800 dark:bg-surface-800/50 rounded-md border"
+  <Accordion
+    v-model:value="openPanel"
     :data-test-id="dataTestId"
+    class="border-surface-200 dark:border-surface-800 dark:bg-surface-800/50 overflow-hidden rounded-md border"
   >
-    <button
-      class="flex w-full cursor-pointer items-center justify-between px-4 py-3"
-      type="button"
-      @click="collapsed = !collapsed"
-    >
-      <slot name="header" />
-      <IconChevronDown
-        :size="20"
-        class="transition-transform duration-200"
-        :class="{ '-rotate-180': !collapsed }"
-      />
-    </button>
-    <Transition
-      @before-enter="onBeforeEnter"
-      @enter="onEnter"
-      @after-enter="onAfterEnter"
-      @before-leave="onBeforeLeave"
-      @leave="onLeave"
-      @after-leave="onAfterLeave"
-    >
-      <div v-show="!collapsed" class="overflow-hidden">
-        <div class="px-4 pb-4">
-          <slot />
-        </div>
-      </div>
-    </Transition>
-  </div>
+    <AccordionPanel :value="PANEL_ID" class="border-none!">
+      <!-- Header and content paint their own background, which would cover the panel's
+           dark tint. -->
+      <AccordionHeader class="dark:bg-transparent">
+        <slot name="header" />
+      </AccordionHeader>
+      <!-- The content root is a grid whose column otherwise grows to fit its content, so a
+           wide child such as the carousel would stretch past the panel, not scroll in it. -->
+      <AccordionContent
+        :pt="{ content: 'dark:bg-transparent' }"
+        class="grid-cols-[minmax(0,1fr)] dark:bg-transparent"
+      >
+        <slot />
+      </AccordionContent>
+    </AccordionPanel>
+  </Accordion>
 </template>
 
 <script lang="ts" setup>
-import { IconChevronDown } from '@tabler/icons-vue';
+import { Accordion, AccordionContent, AccordionHeader, AccordionPanel } from 'primevue';
+import { computed } from 'vue';
+
+/**
+ * Accordion rather than Panel: its whole header is the toggle, where Panel only offers a
+ * small icon button at the end of the row.
+ *
+ * An accordion tracks which panel is open by value; this one only ever has the one.
+ */
+const PANEL_ID = 'panel';
 
 defineProps<{
   dataTestId?: string;
@@ -41,39 +40,11 @@ defineProps<{
 
 const collapsed = defineModel<boolean>('collapsed', { default: false });
 
-const onBeforeEnter = (el: Element) => {
-  const htmlEl = el as HTMLElement;
-  htmlEl.style.height = '0';
-  htmlEl.style.transition = 'height 0.3s ease-in-out';
-};
-
-const onEnter = (el: Element) => {
-  const htmlEl = el as HTMLElement;
-  htmlEl.style.height = `${htmlEl.scrollHeight}px`;
-};
-
-const onAfterEnter = (el: Element) => {
-  const htmlEl = el as HTMLElement;
-  htmlEl.style.height = '';
-  htmlEl.style.transition = '';
-};
-
-const onBeforeLeave = (el: Element) => {
-  const htmlEl = el as HTMLElement;
-  htmlEl.style.height = `${htmlEl.scrollHeight}px`;
-  htmlEl.style.transition = 'height 0.3s ease-in-out';
-};
-
-const onLeave = (el: Element) => {
-  const htmlEl = el as HTMLElement;
-  // Force reflow so the browser registers the starting height
-  void htmlEl.offsetHeight;
-  htmlEl.style.height = '0';
-};
-
-const onAfterLeave = (el: Element) => {
-  const htmlEl = el as HTMLElement;
-  htmlEl.style.height = '';
-  htmlEl.style.transition = '';
-};
+/** Translates between the accordion's "open panel" value and our `collapsed` flag. */
+const openPanel = computed({
+  get: () => (collapsed.value ? null : PANEL_ID),
+  set: (value) => {
+    collapsed.value = value !== PANEL_ID;
+  },
+});
 </script>

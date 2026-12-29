@@ -7,11 +7,11 @@
       a Mapbox instance, and then had its container torn down the moment the fetch came
       back empty.
     -->
-    <div
+    <Skeleton
       v-if="isFetchingTracks && !hasTracks"
-      class="h-64 w-full"
       data-test-id="track-map-loading"
-    ></div>
+      height="16rem"
+    />
 
     <!-- Empty only when there is genuinely nothing to put on a map: no track, no located
          photo, and no album location either. An album carrying any one of those has a map
@@ -37,16 +37,18 @@
       <!-- Above the map rather than instead of it. The album's own location is still worth
            showing on its own, so the map draws that pin and this explains why it is the
            only thing on it. -->
-      <div
+      <Message
         v-if="!hasTracks && !hasPinnedPhotos"
-        class="text-surface-500 dark:text-surface-400 border-surface-200 dark:border-surface-800 dark:bg-surface-800/50 w-full rounded-md border bg-gray-50/50 p-3 text-sm"
+        aria-live="polite"
         data-test-id="track-map-place-only"
+        role="status"
+        severity="secondary"
       >
         No GPS tracks or photos with a location yet — the pin is the album's own location.
         <span v-if="isAdmin">
           Add a track from Edit album &rsaquo; GPS tracks, or use Scan photo locations.
         </span>
-      </div>
+      </Message>
 
       <div class="flex h-full w-full flex-col gap-3 lg:flex-row">
         <!-- A named `<section>` is a region landmark, so a screen reader can jump to the map
@@ -78,15 +80,15 @@
           <!-- Same row shape as a track, so the two read as one list of things you can turn
                on and off rather than a track list with an unrelated checkbox bolted on. -->
           <li v-if="hasPinnedPhotos">
-            <button
+            <Button
               :aria-pressed="showPhotoPins"
               :class="[
-                'flex w-full items-center gap-2 rounded-md p-2 text-left',
+                'flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left',
                 'hover:bg-surface-200/60 dark:hover:bg-surface-700/60',
                 { 'opacity-50': !showPhotoPins },
               ]"
               data-test-id="photo-pins-legend-item"
-              type="button"
+              unstyled
               @click="showPhotoPins = !showPhotoPins"
             >
               <IconMapPin :size="12" aria-hidden="true" class="shrink-0 text-[#637A90]" />
@@ -94,18 +96,18 @@
                 <span class="text-surface-900 dark:text-surface-300 block truncate">Photos</span>
                 <small class="text-surface-400"> {{ pinnedPhotos.length }} with a location </small>
               </span>
-            </button>
+            </Button>
           </li>
           <li v-for="item in legend" :key="item.trackId">
-            <button
+            <Button
               :aria-pressed="item.visible"
               :class="[
-                'flex w-full items-center gap-2 rounded-md p-2 text-left',
+                'flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left',
                 'hover:bg-surface-200/60 dark:hover:bg-surface-700/60',
                 { 'opacity-50': !item.visible },
               ]"
               data-test-id="track-legend-item"
-              type="button"
+              unstyled
               @click="toggleTrack(item.trackId)"
             >
               <!-- aria-hidden: the swatch repeats the colour, which carries no meaning a
@@ -125,7 +127,7 @@
                   {{ item.distanceKm.toFixed(1) }} km
                 </small>
               </span>
-            </button>
+            </Button>
           </li>
         </ul>
       </div>
@@ -149,6 +151,7 @@ import { IconMapPin } from '@tabler/icons-vue';
 import type { FeatureCollection, Point } from 'geojson';
 import { storeToRefs } from 'pinia';
 import mapboxgl, { type GeoJSONSource, type LngLatBoundsLike, type Map } from 'mapbox-gl';
+import { Button, Message, Skeleton } from 'primevue';
 import { computed, onUnmounted, ref, useId, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 

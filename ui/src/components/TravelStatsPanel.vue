@@ -38,68 +38,73 @@
         <h2 class="text-surface-900 dark:text-surface-300 mb-4 text-lg font-bold">Travel Stats</h2>
 
         <!-- Overall -->
-        <div
-          class="dark:bg-surface-800/50 border-surface-100 dark:border-surface-800 mb-4 rounded-lg border bg-white/60 p-3"
-        >
-          <h3 class="text-surface-900 dark:text-surface-300 mb-2 text-sm font-semibold">Overall</h3>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div>
-              <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
-                {{ travelStats.overall.countries.length }}
+        <Card :pt="STAT_CARD_PT" class="mb-4">
+          <template #content>
+            <h3 class="text-surface-900 dark:text-surface-300 mb-2 text-sm font-semibold">
+              Overall
+            </h3>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div>
+                <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
+                  {{ travelStats.overall.countries.length }}
+                </div>
+                <div class="text-surface-500 dark:text-surface-400 text-xs">Countries</div>
               </div>
-              <div class="text-surface-500 dark:text-surface-400 text-xs">Countries</div>
-            </div>
-            <div>
-              <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
-                {{ travelStats.overall.totalDistance.toLocaleString() }}
+              <div>
+                <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
+                  {{ travelStats.overall.totalDistance.toLocaleString() }}
+                </div>
+                <div class="text-surface-500 dark:text-surface-400 text-xs">km</div>
               </div>
-              <div class="text-surface-500 dark:text-surface-400 text-xs">km</div>
-            </div>
-            <div>
-              <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
-                {{ travelStats.overall.tripCount }}
+              <div>
+                <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
+                  {{ travelStats.overall.tripCount }}
+                </div>
+                <div class="text-surface-500 dark:text-surface-400 text-xs">Trips</div>
               </div>
-              <div class="text-surface-500 dark:text-surface-400 text-xs">Trips</div>
             </div>
-          </div>
-        </div>
+          </template>
+        </Card>
 
         <!-- Per transport type -->
-        <div
+        <Card
           v-for="section in transportSections"
           :key="section.type"
-          class="dark:bg-surface-800/50 border-surface-100 dark:border-surface-800 mb-3 rounded-lg border bg-white/60 p-3"
+          :pt="STAT_CARD_PT"
+          class="mb-3"
         >
-          <div class="mb-2 flex items-center gap-2">
-            <span
-              class="inline-block h-3 w-3 rounded-full"
-              :style="{ backgroundColor: section.color }"
-            ></span>
-            <h3 class="text-surface-900 dark:text-surface-300 text-sm font-semibold capitalize">
-              {{ section.type }}
-            </h3>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div>
-              <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
-                {{ section.stats.countries.length }}
-              </div>
-              <div class="text-surface-500 dark:text-surface-400 text-xs">Countries</div>
+          <template #content>
+            <div class="mb-2 flex items-center gap-2">
+              <span
+                class="inline-block h-3 w-3 rounded-full"
+                :style="{ backgroundColor: section.color }"
+              ></span>
+              <h3 class="text-surface-900 dark:text-surface-300 text-sm font-semibold capitalize">
+                {{ section.type }}
+              </h3>
             </div>
-            <div>
-              <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
-                {{ section.stats.totalDistance.toLocaleString() }}
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div>
+                <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
+                  {{ section.stats.countries.length }}
+                </div>
+                <div class="text-surface-500 dark:text-surface-400 text-xs">Countries</div>
               </div>
-              <div class="text-surface-500 dark:text-surface-400 text-xs">km</div>
-            </div>
-            <div>
-              <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
-                {{ section.stats.tripCount }}
+              <div>
+                <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
+                  {{ section.stats.totalDistance.toLocaleString() }}
+                </div>
+                <div class="text-surface-500 dark:text-surface-400 text-xs">km</div>
               </div>
-              <div class="text-surface-500 dark:text-surface-400 text-xs">Trips</div>
+              <div>
+                <div class="text-surface-800 dark:text-surface-100 text-xl font-bold">
+                  {{ section.stats.tripCount }}
+                </div>
+                <div class="text-surface-500 dark:text-surface-400 text-xs">Trips</div>
+              </div>
             </div>
-          </div>
-        </div>
+          </template>
+        </Card>
       </div>
     </div>
   </Transition>
@@ -109,7 +114,7 @@
 import { useTravelRecordsStore } from '@/stores';
 import { IconChartBar } from '@tabler/icons-vue';
 import { storeToRefs } from 'pinia';
-import { Button } from 'primevue';
+import { Button, Card } from 'primevue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 const isOpen = ref(false);
@@ -159,6 +164,15 @@ onMounted(() => window.addEventListener('resize', onResize));
 onUnmounted(() => window.removeEventListener('resize', onResize));
 
 const isMobile = computed(() => windowWidth.value < 640);
+
+/** Compact, translucent cards: the panel floats over the map and is only 18rem wide. */
+const STAT_CARD_PT = {
+  root: {
+    class:
+      'dark:bg-surface-800/50 border-surface-100 dark:border-surface-800 border bg-white/60 shadow-none',
+  },
+  body: { class: 'p-3' },
+};
 
 const travelRecordsStore = useTravelRecordsStore();
 const { travelStats } = storeToRefs(travelRecordsStore);

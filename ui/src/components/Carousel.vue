@@ -1,158 +1,155 @@
 <template>
-  <div class="embla relative">
-    <div ref="emblaRef" class="embla__viewport">
-      <div class="embla__container">
-        <template v-for="albumItem in featuredAlbums" :key="albumItem.id">
-          <div class="embla__slide" data-test-id="carousel-slide">
-            <router-link :to="`/album/${albumItem?.['year']}/${albumItem?.['id']}`">
-              <div class="relative cursor-pointer">
-                <SquareImage
-                  v-if="albumItem['albumCover']"
-                  :alt="`photo album ${albumItem.albumName}`"
-                  :src="`${cdnURL}/${encodeURI(albumItem?.['albumCover'])}?tr=w-240,h-240`"
-                />
-                <NoImagePlaceholder v-else />
-                <div
-                  class="absolute top-0 right-0 left-0 flex h-8 flex-wrap items-center overflow-hidden rounded-t-md bg-black/60 px-2 transition-all duration-500"
-                >
-                  <div class="truncate text-white">{{ albumItem.albumName }}</div>
-                </div>
-              </div>
-            </router-link>
+  <PrimeCarousel
+    ref="carousel"
+    aria-label="Featured albums"
+    auto-size
+    class="relative"
+    @update:page="page = $event"
+  >
+    <!-- `dragstart` is cancelled because slides are links wrapping images, both natively
+         draggable: a native drag fires `pointercancel`, which PrimeVue does not listen for,
+         leaving the strip stuck to the mouse after release.
+
+         Snapping is off while the strip is held: PrimeVue does this too, but its next
+         re-render, as the page changes mid-drag, puts it back and the strip jumps. -->
+    <CarouselContent
+      ref="content"
+      class="data-swiping:snap-none! [&::-webkit-scrollbar]:hidden"
+      @dragstart.prevent
+    >
+      <CarouselItem
+        v-for="albumItem in featuredAlbums"
+        :key="albumItem.id"
+        class="w-45 sm:w-56"
+        data-test-id="carousel-slide"
+      >
+        <router-link :to="`/album/${albumItem.year}/${albumItem.id}`">
+          <div class="relative cursor-pointer">
+            <SquareImage
+              v-if="albumItem.albumCover"
+              :alt="`photo album ${albumItem.albumName}`"
+              :src="`${cdnURL}/${encodeURI(albumItem.albumCover)}?tr=w-240,h-240`"
+            />
+            <NoImagePlaceholder v-else />
+            <div
+              class="absolute top-0 right-0 left-0 flex h-8 flex-wrap items-center overflow-hidden rounded-t-md bg-black/60 px-2 transition-all duration-500"
+            >
+              <div class="truncate text-white">{{ albumItem.albumName }}</div>
+            </div>
           </div>
-        </template>
-      </div>
-    </div>
-    <Button
-      v-if="!prevBtnDisabled && !nextBtnDisabled"
-      class="absolute top-[35%] left-0"
-      rounded
-      @click="scrollPrev"
-    >
-      <template #icon>
-        <IconChevronLeft :size="24" />
-      </template>
-    </Button>
+        </router-link>
+      </CarouselItem>
+    </CarouselContent>
 
-    <Button
-      v-if="!prevBtnDisabled && !nextBtnDisabled"
-      class="absolute top-[35%] right-0"
-      rounded
-      @click="scrollNext"
-    >
-      <template #icon>
-        <IconChevronRight :size="24" />
+    <!-- Only for `pageCount`, which hides the controls when every album already fits. Its `a11yAttrs` are deliberately not
+         bound - their key handler relies on a ref that exists only in the non-composed
+         Carousel, and throws here. -->
+    <CarouselIndicators v-slot="{ pageCount }" as-child>
+      <template v-if="pageCount > 1">
+        <Button
+          aria-label="Previous featured albums"
+          class="absolute top-[35%] left-0"
+          icon-only
+          rounded
+          @click="showPrevious(pageCount)"
+        >
+          <IconChevronLeft :size="24" />
+        </Button>
+        <Button
+          aria-label="Next featured albums"
+          class="absolute top-[35%] right-0"
+          icon-only
+          rounded
+          @click="showNext(pageCount)"
+        >
+          <IconChevronRight :size="24" />
+        </Button>
+        <div class="mt-3 hidden flex-wrap justify-center gap-2 sm:flex">
+          <CarouselIndicator v-for="page in pageCount" :key="page" :page="page - 1" />
+        </div>
       </template>
-    </Button>
-
-    <div
-      v-if="emblaApi && !prevBtnDisabled && !nextBtnDisabled"
-      class="-mr-2 hidden flex-wrap items-center justify-center sm:flex"
-    >
-      <carousel-dot-button
-        v-for="(_, index) in scrollSnaps"
-        :key="`dot-button-${index}`"
-        :carousel-api="emblaApi"
-        :dot-index="index"
-      />
-    </div>
-  </div>
+    </CarouselIndicators>
+  </PrimeCarousel>
 </template>
+
 <script lang="ts" setup>
-import { CarouselDotButton } from '@/components/button';
 import NoImagePlaceholder from '@/components/NoImagePlaceholder.vue';
 import SquareImage from '@/components/SquareImage.vue';
 import type { Album } from '@/schema';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-vue';
-import type { EmblaCarouselType } from 'embla-carousel';
-import emblaCarouselVue from 'embla-carousel-vue';
-import Button from 'primevue/button';
-import { onMounted, onUnmounted, ref, toRefs, watch } from 'vue';
+import {
+  Button,
+  CarouselContent,
+  CarouselIndicator,
+  CarouselIndicators,
+  CarouselItem,
+  // Aliased: this file is itself `Carousel`.
+  Carousel as PrimeCarousel,
+} from 'primevue';
+import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
-const props = defineProps({
-  featuredAlbums: {
-    type: Array as () => Album[],
-    required: true,
-    default: () => [],
-  },
-});
+defineProps<{
+  featuredAlbums: Album[];
+}>();
 
 const cdnURL = import.meta.env.VITE_IMAGEKIT_CDN_URL as string;
-const [emblaRef, emblaApi] = emblaCarouselVue({ loop: true, slidesToScroll: 'auto' });
 
-const { featuredAlbums } = toRefs(props);
-const scrollSnaps = ref<number[]>([]);
-const prevBtnDisabled = ref(true);
-const nextBtnDisabled = ref(true);
+/** PrimeVue counts one page per scroll position, so page `n` starts at slide `n`. */
+const page = ref(0);
+/**
+ * Followed, not bound: PrimeVue also reports a page when a drag merely pauses, and handing
+ * that back as a prop makes it scroll there while the user is still holding the strip.
+ */
+const carousel = useTemplateRef<{ scrollToPage: (page: number) => void }>('carousel');
+const content = useTemplateRef<{ $el: HTMLElement }>('content');
 
-const scrollPrev = () => {
-  if (!emblaApi.value) return;
-  emblaApi.value.scrollPrev();
-};
-const scrollNext = () => {
-  if (!emblaApi.value) return;
-  emblaApi.value.scrollNext();
-};
+/** How many whole slides fit in the strip, i.e. how far one arrow press should move. */
+const visibleSlides = (): number => {
+  const strip = content.value?.$el;
+  const [first, second] =
+    strip?.querySelectorAll<HTMLElement>('[data-test-id="carousel-slide"]') ?? [];
+  if (!strip || !first || !second) return 1;
 
-const onInit = (carouselApi: EmblaCarouselType) => {
-  if (!carouselApi) return;
-  scrollSnaps.value = carouselApi.scrollSnapList();
-};
-
-const onSelect = (carouselApi: EmblaCarouselType) => {
-  if (!carouselApi) return;
-  prevBtnDisabled.value = !carouselApi?.canScrollPrev();
-  nextBtnDisabled.value = !carouselApi?.canScrollNext();
+  // Start to start, so the gap between slides is included.
+  const stride = second.offsetLeft - first.offsetLeft;
+  return stride > 0 ? Math.max(1, Math.floor(strip.clientWidth / stride)) : 1;
 };
 
-watch(emblaApi, (newVal) => {
-  if (!newVal) return;
-  onInit(newVal);
-  onSelect(newVal);
-  newVal.on('reInit', onInit).on('reInit', onSelect).on('select', onSelect);
+/**
+ * Our own arrows, because PrimeVue's move a single slide at a time. These move a screenful,
+ * stopping at the end first and only then going round to the other side.
+ */
+const showNext = (pageCount: number) => {
+  const last = pageCount - 1;
+  carousel.value?.scrollToPage(
+    page.value >= last ? 0 : Math.min(page.value + visibleSlides(), last),
+  );
+};
+
+const showPrevious = (pageCount: number) => {
+  carousel.value?.scrollToPage(
+    page.value <= 0 ? pageCount - 1 : Math.max(page.value - visibleSlides(), 0),
+  );
+};
+
+/**
+ * PrimeVue marks slides that are mostly scrolled out of view `aria-hidden`, yet their links
+ * can still be tabbed to: a screen reader would land on a link it cannot announce. PrimeVue
+ * has no option for this and sets the attribute directly, so it is taken off again here.
+ */
+const ariaHiddenObserver = new MutationObserver((mutations) => {
+  for (const { target } of mutations) (target as Element).removeAttribute('aria-hidden');
 });
 
 onMounted(() => {
-  if (emblaApi.value) {
-    onInit(emblaApi.value);
-    onSelect(emblaApi.value);
-    emblaApi.value.on('reInit', onInit).on('reInit', onSelect).on('select', onSelect);
-  }
+  if (!content.value) return;
+  // `subtree` is needed to reach the slides. Icons inside them set `aria-hidden` only
+  // as they render, never as a later change, so they are unaffected.
+  ariaHiddenObserver.observe(content.value.$el, {
+    attributeFilter: ['aria-hidden'],
+    subtree: true,
+  });
 });
 
-onUnmounted(() => {
-  if (emblaApi.value) {
-    emblaApi.value.destroy();
-  }
-});
+onBeforeUnmount(() => ariaHiddenObserver.disconnect());
 </script>
-
-<style lang="scss" scoped>
-.embla {
-  --slide-height: 15rem;
-  --slide-spacing: 1rem;
-}
-
-.embla__viewport {
-  overflow: hidden;
-  height: var(--slide-height);
-}
-
-.embla__container {
-  display: flex;
-  margin-left: calc(var(--slide-spacing) * -1);
-}
-
-.embla__slide {
-  flex: 0 0 var(--slide-height);
-  min-width: 0;
-  padding-left: var(--slide-spacing);
-}
-
-@media (max-width: 640px) {
-  .embla {
-    --slide-height: 12rem;
-    --slide-spacing: 0.8rem;
-  }
-}
-</style>

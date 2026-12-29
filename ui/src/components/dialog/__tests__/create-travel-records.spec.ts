@@ -133,22 +133,35 @@ describe('CreateTravelRecordsDialog', () => {
     expect(wrapper.find('[data-test-id="show-travel-records-dialog"]').exists()).toBe(false);
   });
 
+  it('points every label at the control it names', () => {
+    const labels = wrapper.findAll('label[for]');
+
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      const control = wrapper.find(`[id="${label.attributes('for')}"]`);
+      expect(control.exists(), label.text()).toBe(true);
+      expect(control.element.matches('input, textarea, [role="combobox"]'), label.text()).toBe(
+        true,
+      );
+    }
+  });
+
   it('displays validation error when travel date is empty', async () => {
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
-    expect(wrapper.find('.p-error').text()).toContain('Travel date is required');
+    expect(wrapper.find('.p-message-error').text()).toContain('Travel date is required');
   });
 
   it('displays validation error when departure is empty', async () => {
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
-    expect(wrapper.findAll('.p-error')[1].text()).toContain('Departure is required');
+    expect(wrapper.findAll('.p-message-error')[1].text()).toContain('Departure is required');
   });
 
   it('displays validation error when destination is empty', async () => {
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
-    expect(wrapper.findAll('.p-error')[2].text()).toContain('Destination is required');
+    expect(wrapper.findAll('.p-message-error')[2].text()).toContain('Destination is required');
   });
 
   it('calls searchPlaces when typing in departure autocomplete', async () => {
@@ -262,12 +275,12 @@ describe('CreateTravelRecordsDialog', () => {
 
   it('shows warning message when flight number is entered', async () => {
     // No warning initially
-    expect(wrapper.find('.text-yellow-600').exists()).toBe(false);
+    expect(wrapper.find('.p-message-warn').exists()).toBe(false);
 
     (wrapper.vm as unknown as TravelRecordsVm).flightNumber = 'NH106';
     await wrapper.vm.$nextTick();
 
-    const warning = wrapper.find('.text-yellow-600');
+    const warning = wrapper.find('.p-message-warn');
     expect(warning.exists()).toBe(true);
     expect(warning.text()).toContain(
       'Departure and destination will be auto-populated from flight data.',
@@ -283,7 +296,7 @@ describe('CreateTravelRecordsDialog', () => {
     await flushPromises();
 
     // Should not show departure/destination validation errors
-    const errors = wrapper.findAll('.p-error');
+    const errors = wrapper.findAll('.p-message-error');
     const errorTexts = errors.map((e) => e.text());
     expect(errorTexts).not.toContain('Departure is required');
     expect(errorTexts).not.toContain('Destination is required');

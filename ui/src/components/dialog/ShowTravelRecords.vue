@@ -3,6 +3,7 @@
     v-model:visible="dialogStates.showTravelRecords"
     :breakpoints="{ '960px': '75vw', '641px': '90vw' }"
     :closable="false"
+    :close-on-escape="!isDetailOpen"
     modal
   >
     <template #header>
@@ -53,13 +54,25 @@
         </Column>
         <Column header="">
           <template #body="{ data }">
-            <span
-              class="inline-flex cursor-pointer"
-              @mouseenter="(e) => onDetailHover(e, data)"
+            <Button
+              :aria-describedby="
+                isDetailOpen && hoveredRecord?.id === data.id ? DETAIL_ID : undefined
+              "
+              :aria-label="detailLabel(data)"
+              data-test-id="travel-record-details-button"
+              rounded
+              severity="secondary"
+              text
+              @blur="onDetailLeave"
+              @click="(e: MouseEvent) => showDetail(e.currentTarget as HTMLElement, data)"
+              @focus="(e: FocusEvent) => onDetailHover(e, data)"
+              @mouseenter="(e: MouseEvent) => onDetailHover(e, data)"
               @mouseleave="onDetailLeave"
             >
-              <IconInfoCircle :size="20" class="text-gray-400" />
-            </span>
+              <template #icon>
+                <IconInfoCircle :size="20" />
+              </template>
+            </Button>
           </template>
         </Column>
         <Column field="manage" header="">
@@ -75,7 +88,14 @@
           </template>
         </Column>
       </DataTable>
-      <Popover ref="detailPopover">
+      <Popover
+        :id="DETAIL_ID"
+        ref="detailPopover"
+        :aria-modal="undefined"
+        role="tooltip"
+        @hide="isDetailOpen = false"
+        @show="isDetailOpen = true"
+      >
         <div v-if="hoveredRecord" class="flex min-w-48 flex-col gap-2 p-1">
           <div v-if="hoveredRecord.departure?.formattedAddress" class="flex justify-between gap-4">
             <span class="text-gray-500">From</span>
@@ -121,9 +141,7 @@
         <IconAlertCircle :size="40" class="shrink-0 pr-2 text-red-400" />
         <span class="text-lg font-semibold" data-test-id="confirm-delete-album-dialog-title">
           {{ slotProps.message.message }}
-          {{
-            selectedRecord?.travelDate ? formatTravelDate(selectedRecord.travelDate) : '--'
-          }}
+          {{ selectedRecord?.travelDate ? formatTravelDate(selectedRecord.travelDate) : '--' }}
           fly from "{{ selectedRecord?.departure?.displayName }}" to "{{
             selectedRecord?.destination?.displayName
           }}"?
@@ -151,7 +169,7 @@ import {
   useConfirm,
   useToast,
 } from 'primevue';
-import { ref } from 'vue';
+import { nextTick, onBeforeUnmount, ref } from 'vue';
 
 const confirm = useConfirm();
 const toast = useToast();
@@ -164,22 +182,47 @@ const selectedRecord = ref<TravelRecord | null>(null);
 const selectedRecordId = ref<string | undefined>('');
 const hoveredRecord = ref<TravelRecord | null>(null);
 const detailPopover = ref();
+/**
+ * The dialog and the popover both listen for Escape on `document`. While the popover is
+ * open the dialog ignores the key, so Escape closes only the details.
+ */
+const isDetailOpen = ref(false);
+/** Ties the details to the button they describe. Only one popover exists at a time. */
+const DETAIL_ID = 'travel-record-details';
 let hoverTimeout: ReturnType<typeof setTimeout> | null = null;
 
-const onDetailHover = (event: MouseEvent, record: TravelRecord) => {
+const clearHoverTimeout = () => {
   if (hoverTimeout) clearTimeout(hoverTimeout);
+  hoverTimeout = null;
+};
+
+/** Each row needs its own name, or a screen reader lists identical buttons. */
+const detailLabel = (record: TravelRecord): string =>
+  `Details for ${record.departure?.displayName ?? 'unknown departure'} to ${record.destination?.displayName ?? 'unknown destination'}`;
+
+/** Opens the details next to `target`, moving them there if another row had them open. */
+const showDetail = async (target: HTMLElement, record: TravelRecord) => {
+  clearHoverTimeout();
   hoveredRecord.value = record;
+  detailPopover.value?.show({ currentTarget: target, target });
+  await nextTick();
+  // PrimeVue positions a popover only as it opens, so one that is already open has to be
+  // told to move. It may also have been closed again while we waited.
+  if (isDetailOpen.value) detailPopover.value?.alignOverlay();
+};
+
+const onDetailHover = (event: MouseEvent | FocusEvent, record: TravelRecord) => {
+  clearHoverTimeout();
   const target = event.currentTarget as HTMLElement;
-  hoverTimeout = setTimeout(() => {
-    detailPopover.value?.show({ currentTarget: target, target });
-  }, 200);
+  hoverTimeout = setTimeout(() => showDetail(target, record), 200);
 };
 
 const onDetailLeave = () => {
-  if (hoverTimeout) clearTimeout(hoverTimeout);
+  clearHoverTimeout();
   detailPopover.value?.hide();
-  hoveredRecord.value = null;
 };
+
+onBeforeUnmount(clearHoverTimeout);
 
 const formatDuration = (minutes: number): string => {
   const hours = Math.floor(minutes / 60);

@@ -113,6 +113,15 @@ describe('UploadPhotos.vue', () => {
     expect(store.addFiles).toHaveBeenCalledWith(expect.arrayContaining(mockFileList));
   });
 
+  it('opens the file chooser from the browse button', async () => {
+    const input = wrapper.find('input[type="file"]').element as HTMLInputElement;
+    const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+
+    await wrapper.find('[data-test-id="browse-files-button"]').trigger('click');
+
+    expect(click).toHaveBeenCalledOnce();
+  });
+
   it('disables upload button when no valid files', async () => {
     const store = useUploadStore();
     store.files = mockFiles as unknown as UploadFile[];

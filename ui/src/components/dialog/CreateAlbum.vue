@@ -36,24 +36,42 @@
             />
             <label for="select-year">Select Year</label>
           </FloatLabel>
-          <small v-if="v$.selectedYear.$invalid" class="p-error">Year is required</small>
+          <Message
+            v-if="v$.selectedYear.$invalid"
+            aria-live="polite"
+            class="mt-1"
+            role="status"
+            severity="error"
+            size="small"
+            variant="simple"
+          >
+            Year is required
+          </Message>
         </div>
 
         <div class="mb-4 pb-4">
           <FloatLabel>
             <InputText
+              id="album-id"
               v-model="albumId"
               :disabled="albumToBeUpdate?.id !== '' || isCreatingAlbum"
               :invalid="v$.albumId.$invalid"
               class="w-full"
               data-test-id="input-album-id"
-              input-id="album-id"
             />
             <label for="album-id">Album ID</label>
           </FloatLabel>
-          <small v-if="v$.albumId.$invalid" class="text-red-600">
+          <Message
+            v-if="v$.albumId.$invalid"
+            aria-live="polite"
+            class="mt-1"
+            role="status"
+            severity="error"
+            size="small"
+            variant="simple"
+          >
             {{ v$.albumId.$silentErrors[0]?.$message }}
-          </small>
+          </Message>
           <div class="mt-1 flex items-center justify-between text-gray-500">
             <small v-if="!albumToBeUpdate?.id">
               Once album is created, album id cannot be changed.
@@ -65,19 +83,26 @@
         <div class="mb-4 pb-4">
           <FloatLabel>
             <InputText
+              id="album-name"
               v-model="albumName"
               :disabled="isCreatingAlbum"
               :invalid="v$.albumName.$invalid"
               class="w-full"
               data-test-id="input-album-name"
-              input-id="album-name"
             />
             <label for="album-name">Album Name</label>
           </FloatLabel>
           <div class="mt-1 flex items-center justify-between text-gray-500">
-            <small v-if="v$.albumName.$invalid" class="text-red-600">
+            <Message
+              v-if="v$.albumName.$invalid"
+              aria-live="polite"
+              role="status"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
               {{ v$.albumName.$silentErrors[0]?.$message }}
-            </small>
+            </Message>
             <small class="ml-auto">{{ albumName.length }}/50</small>
           </div>
         </div>
@@ -85,19 +110,26 @@
         <div class="mb-4 pb-4">
           <FloatLabel>
             <Textarea
+              id="album-desc"
               v-model="albumDesc"
               :disabled="isCreatingAlbum"
               :rows="3"
               class="w-full"
               data-test-id="input-album-desc"
-              input-id="album-desc"
             />
             <label for="album-desc">Album Description</label>
           </FloatLabel>
           <div class="mt-1 flex items-center justify-between text-gray-500">
-            <small v-if="v$.albumDesc.$invalid" class="text-red-600">
+            <Message
+              v-if="v$.albumDesc.$invalid"
+              aria-live="polite"
+              role="status"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
               {{ v$.albumDesc.$silentErrors[0]?.$message }}
-            </small>
+            </Message>
             <small class="ml-auto">{{ albumDesc.length }}/200</small>
           </div>
         </div>
@@ -236,6 +268,7 @@ import {
   Dialog,
   FloatLabel,
   InputText,
+  Message,
   Select,
   Textarea,
   ToggleSwitch,
@@ -271,9 +304,13 @@ const visible = computed({
  * without this the dialog would list and upload tracks against the wrong one. Cleared on
  * close so the map view falls back to `currentAlbum`.
  */
-watch(() => albumToBeUpdate.value?.id, (editedAlbumId) => gpsTrackStore.setAlbumId(editedAlbumId ?? ''), {
-  immediate: true,
-});
+watch(
+  () => albumToBeUpdate.value?.id,
+  (editedAlbumId) => gpsTrackStore.setAlbumId(editedAlbumId ?? ''),
+  {
+    immediate: true,
+  },
+);
 
 /**
  * Release the override when the dialog goes away.

@@ -18,11 +18,22 @@
             :invalid="v$.travelDate.$invalid"
             dateFormat="yy-mm-dd"
             fluid
+            inputId="travel-date"
             name="travel-date"
           />
           <label for="travel-date">Travel date</label>
         </FloatLabel>
-        <small v-if="v$.travelDate.$invalid" class="p-error">Travel date is required</small>
+        <Message
+          v-if="v$.travelDate.$invalid"
+          aria-live="polite"
+          class="mt-1"
+          role="status"
+          severity="error"
+          size="small"
+          variant="simple"
+        >
+          Travel date is required
+        </Message>
       </div>
       <div class="mb-4 pb-4">
         <FloatLabel>
@@ -35,10 +46,28 @@
           />
           <label for="flight-number">Flight number</label>
         </FloatLabel>
-        <small v-if="v$.flightNumber.$invalid" class="p-error">Flight number is required</small>
-        <small v-if="isFlightApiMode" class="mt-1 block text-yellow-600">
+        <Message
+          v-if="v$.flightNumber.$invalid"
+          aria-live="polite"
+          class="mt-1"
+          role="status"
+          severity="error"
+          size="small"
+          variant="simple"
+        >
+          Flight number is required
+        </Message>
+        <Message
+          v-if="isFlightApiMode"
+          aria-live="polite"
+          class="mt-1"
+          role="status"
+          severity="warn"
+          size="small"
+          variant="simple"
+        >
           Departure and destination will be auto-populated from flight data.
-        </small>
+        </Message>
       </div>
       <div v-if="isFlightApiMode && flightLegs.length > 1" class="mb-4 pb-4">
         <FloatLabel>
@@ -84,9 +113,17 @@
           </AutoComplete>
           <label for="departure">Departure</label>
         </FloatLabel>
-        <small v-if="!isFlightApiMode && v$.departure.$invalid" class="p-error">
+        <Message
+          v-if="!isFlightApiMode && v$.departure.$invalid"
+          aria-live="polite"
+          class="mt-1"
+          role="status"
+          severity="error"
+          size="small"
+          variant="simple"
+        >
           Departure is required
-        </small>
+        </Message>
       </div>
       <div v-if="!isFlightApiMode" class="mb-4">
         <FloatLabel>
@@ -114,9 +151,17 @@
           </AutoComplete>
           <label for="destination">Destination</label>
         </FloatLabel>
-        <small v-if="!isFlightApiMode && v$.destination.$invalid" class="p-error">
+        <Message
+          v-if="!isFlightApiMode && v$.destination.$invalid"
+          aria-live="polite"
+          class="mt-1"
+          role="status"
+          severity="error"
+          size="small"
+          variant="simple"
+        >
           Destination is required
-        </small>
+        </Message>
       </div>
       <div v-if="!isFlightApiMode" class="mb-4">
         <Select
@@ -157,7 +202,16 @@ import { useMutation } from '@tanstack/vue-query';
 import { useVuelidate } from '@vuelidate/core';
 import { helpers, required, requiredIf } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
-import { AutoComplete, Button, DatePicker, Dialog, FloatLabel, InputText, Select } from 'primevue';
+import {
+  AutoComplete,
+  Button,
+  DatePicker,
+  Dialog,
+  FloatLabel,
+  InputText,
+  Message,
+  Select,
+} from 'primevue';
 import { useToast } from 'primevue/usetoast';
 import { computed, ref, watch } from 'vue';
 

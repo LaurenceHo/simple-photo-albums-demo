@@ -22,9 +22,16 @@
           @input="v$.tagName.$touch()"
         />
         <div class="mt-1 flex items-center justify-between">
-          <small v-if="v$.tagName.$error && v$.tagName.$errors.length" class="text-red-600">
+          <Message
+            v-if="v$.tagName.$error && v$.tagName.$errors.length"
+            aria-live="polite"
+            role="status"
+            severity="error"
+            size="small"
+            variant="simple"
+          >
             {{ v$.tagName.$errors[0]?.$message }}
-          </small>
+          </Message>
           <small class="ml-auto text-gray-500">{{ tagName.length }}/20</small>
         </div>
       </div>
@@ -43,7 +50,7 @@ import { useMutation } from '@tanstack/vue-query';
 import { useVuelidate } from '@vuelidate/core';
 import { helpers, maxLength, minLength, required } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
-import { Button, Dialog, InputText, useToast } from 'primevue';
+import { Button, Dialog, InputText, Message, useToast } from 'primevue';
 import { computed, ref } from 'vue';
 
 const toast = useToast();

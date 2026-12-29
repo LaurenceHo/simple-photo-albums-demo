@@ -76,7 +76,7 @@
       </div>
     </template>
     <template v-else>
-      <div class="text-lg font-semibold">No results.</div>
+      <Message aria-live="polite" role="status" severity="secondary">No results.</Message>
     </template>
   </template>
   <ScrollTop />
@@ -102,7 +102,7 @@ import {
 } from '@/stores';
 import { IconSortAscendingLetters, IconSortDescendingLetters } from '@tabler/icons-vue';
 import { storeToRefs } from 'pinia';
-import { Button, Paginator, ScrollTop, Skeleton, ToggleSwitch } from 'primevue';
+import { Button, Message, Paginator, ScrollTop, Skeleton, ToggleSwitch } from 'primevue';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

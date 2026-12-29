@@ -81,14 +81,7 @@
           <IconUser :size="24" />
         </template>
       </Button>
-      <Menu id="overlay_menu" ref="menu" :model="items" :popup="true">
-        <template #item="{ item }">
-          <button class="flex cursor-pointer items-center p-2">
-            <component :is="item.icon" :size="24" />
-            <span class="ml-2">{{ item.label }}</span>
-          </button>
-        </template>
-      </Menu>
+      <Menu id="overlay_menu" ref="menu" :model="items" :popup="true" />
     </template>
   </Toolbar>
   <div v-if="isFetching" class="flex min-h-[90vh] items-center justify-center">
@@ -153,25 +146,25 @@ if (title) {
 const items = [
   {
     label: 'New Album',
-    icon: IconFolderPlus as unknown as string,
+    icon: IconFolderPlus,
     visible: () => routeName.value === 'albumsByYear',
     command: () => dialogStore.setDialogState('updateAlbum', true),
   },
   {
     label: 'Manage Album Tags',
-    icon: IconTags as unknown as string,
+    icon: IconTags,
     visible: () => routeName.value === 'albumsByYear',
     command: () => dialogStore.setDialogState('showAlbumTags', true),
   },
   {
     label: 'Manage Travel Records',
-    icon: IconMapPins as unknown as string,
+    icon: IconMapPins,
     visible: () => routeName.value === 'albumMap',
     command: () => dialogStore.setDialogState('showTravelRecords', true),
   },
   {
     label: 'Logout',
-    icon: IconLogout as unknown as string,
+    icon: IconLogout,
     command: () =>
       AuthService.logout().then(() => {
         localStorage.clear();

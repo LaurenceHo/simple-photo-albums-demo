@@ -10,7 +10,7 @@
       { 'border-2 border-dashed shadow-md': active },
       { 'border-blue-500': isValidDrag },
       { 'border-red-500': !isValidDrag },
-      { 'bg-gray-100 dark:bg-zinc-800': isUploading }
+      { 'bg-gray-100 dark:bg-zinc-800': isUploading },
     ]"
     :pt="{
       body: {
@@ -28,7 +28,7 @@
     <template #content>
       <div class="flex h-full flex-col">
         <div class="flex items-center">
-          <Checkbox id="overwrite-checkbox" v-model="overwrite" binary class="mr-2" />
+          <Checkbox v-model="overwrite" binary class="mr-2" input-id="overwrite-checkbox" />
           <label class="cursor-pointer" for="overwrite-checkbox">Overwrite existing photos</label>
         </div>
 

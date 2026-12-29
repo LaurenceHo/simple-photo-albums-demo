@@ -155,6 +155,16 @@ describe('ManageGpsTracks', () => {
   });
 
   describe('uploading', () => {
+    it('opens the file chooser from the choose button', async () => {
+      const wrapper = mountDialog();
+      const input = wrapper.find('#gpx-input').element as HTMLInputElement;
+      const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+
+      await wrapper.find('[data-test-id="choose-gpx-button"]').trigger('click');
+
+      expect(click).toHaveBeenCalledOnce();
+    });
+
     it('derives the trackId from the filename stem, sanitised', async () => {
       const wrapper = mountDialog();
 

@@ -10,13 +10,15 @@
     </template>
 
     <div class="mb-4">
-      <p
+      <Message
         v-if="legend.length === 0"
-        class="text-surface-500 dark:text-surface-400 py-4 text-center"
+        aria-live="polite"
         data-test-id="no-tracks-message"
+        role="status"
+        severity="secondary"
       >
         No GPS tracks yet.
-      </p>
+      </Message>
 
       <ul v-else class="flex flex-col gap-1" data-test-id="track-list">
         <li
@@ -65,18 +67,24 @@
         ref="fileInput"
         :disabled="isUploading"
         accept=".gpx,application/gpx+xml"
+        aria-label="Choose .gpx files to upload"
         class="hidden"
         multiple
         type="file"
         @change="onFilesPicked"
       />
-      <label
-        class="text-surface-900 dark:text-surface-300 block cursor-pointer text-center"
-        for="gpx-input"
-      >
-        <span class="underline">Choose .gpx files</span>
-        <small class="text-surface-400 block">Max {{ MAX_GPX_MB }}MB each</small>
-      </label>
+      <!-- Not PrimeVue's FileUpload: it filters by `accept` itself, so a refused file
+           would never reach the status list and error message below. -->
+      <div class="flex flex-col items-center gap-1">
+        <Button
+          :loading="isUploading"
+          data-test-id="choose-gpx-button"
+          label="Choose .gpx files"
+          outlined
+          @click="fileInput?.click()"
+        />
+        <small class="text-surface-400">Max {{ MAX_GPX_MB }}MB each</small>
+      </div>
 
       <ul v-if="uploads.length" class="mt-3 flex flex-col gap-1" data-test-id="upload-status-list">
         <li
@@ -86,16 +94,7 @@
           data-test-id="upload-status"
         >
           <span class="min-w-0 truncate">{{ upload.filename }}</span>
-          <span
-            :class="{
-              'text-surface-400': upload.status === 'loading',
-              'text-green-600': upload.status === true,
-              'text-red-600': upload.status === false,
-            }"
-            class="shrink-0"
-          >
-            {{ upload.status === 'loading' ? 'Uploading…' : upload.status ? 'Done' : 'Failed' }}
-          </span>
+          <Tag v-bind="statusTag(upload.status)" class="shrink-0" />
         </li>
       </ul>
     </div>
@@ -132,7 +131,7 @@
 import { useDialogStore, useGpsTrackStore } from '@/stores';
 import { IconAlertCircle, IconTrash } from '@tabler/icons-vue';
 import { storeToRefs } from 'pinia';
-import { Button, Dialog, Message } from 'primevue';
+import { Button, Dialog, Message, Tag } from 'primevue';
 import { computed, ref } from 'vue';
 
 /**
@@ -178,6 +177,12 @@ const trackPendingDelete = ref<{ trackId: string; label: string } | null>(null);
  */
 const toTrackId = (filename: string): string =>
   filename.replace(/\.gpx$/i, '').replaceAll(/[^a-zA-Z0-9._\- ]/g, '_');
+
+/** Label and colour of the tag shown beside each picked file. */
+const statusTag = (status: UploadStatus['status']): { severity: string; value: string } => {
+  if (status === 'loading') return { severity: 'secondary', value: 'Uploading…' };
+  return status ? { severity: 'success', value: 'Done' } : { severity: 'danger', value: 'Failed' };
+};
 
 const setStatus = (filename: string, status: UploadStatus['status']) => {
   const entry = uploads.value.find((upload) => upload.filename === filename);

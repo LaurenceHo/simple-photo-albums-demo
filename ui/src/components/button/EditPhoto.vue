@@ -12,20 +12,7 @@
       <IconDotsVertical :size="24" />
     </template>
   </Button>
-  <Menu ref="menu" :model="items" popup>
-    <template #item="{ item }">
-      <button class="flex items-center p-2">
-        <component :is="item.icon" :size="24" />
-        <span class="ml-2">{{ item.label }}</span>
-        <Tag
-          v-if="showPhotoCopiedTag && item.label === 'Copy link'"
-          class="ml-2"
-          severity="success"
-          value="Copied!"
-        ></Tag>
-      </button>
-    </template>
-  </Menu>
+  <Menu ref="menu" :model="items" popup />
 </template>
 
 <script lang="ts" setup>
@@ -43,7 +30,7 @@ import {
 } from '@tabler/icons-vue';
 import { useMutation } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { Button, Menu, Tag, useToast } from 'primevue';
+import { Button, Menu, useToast } from 'primevue';
 import { ref, toRefs } from 'vue';
 
 const props = defineProps({
@@ -59,7 +46,6 @@ const props = defineProps({
 
 const menu = ref();
 const { photoKey } = toRefs(props);
-const showPhotoCopiedTag = ref(false);
 
 const toast = useToast();
 const photoStore = usePhotoStore();
@@ -122,13 +108,24 @@ const renamePhoto = () => {
   dialogStore.setDialogState('renamePhoto', true);
 };
 
-const copyPhotoLink = () => {
-  const photoLink = getStaticFileUrl(photoKey.value);
-  navigator.clipboard.writeText(photoLink).then(() => {
-    // TODO: should show menu when clicking copy link button
-    showPhotoCopiedTag.value = true;
-    setTimeout(() => (showPhotoCopiedTag.value = false), 2000);
-  });
+const copyPhotoLink = async () => {
+  try {
+    await navigator.clipboard.writeText(getStaticFileUrl(photoKey.value));
+    toast.add({
+      severity: 'success',
+      summary: 'Success',
+      detail: 'Photo link copied.',
+      life: 3000,
+    });
+  } catch {
+    // Refused permission, or no clipboard at all outside HTTPS.
+    toast.add({
+      severity: 'error',
+      summary: 'Error',
+      detail: 'Could not copy the photo link.',
+      life: 3000,
+    });
+  }
 };
 
 const toggle = (event: Event) => {
@@ -138,27 +135,27 @@ const toggle = (event: Event) => {
 const items = [
   {
     label: 'Copy Link',
-    icon: IconLink as unknown as string,
+    icon: IconLink,
     command: copyPhotoLink,
   },
   {
     label: 'Delete Photo',
-    icon: IconTrash as unknown as string,
+    icon: IconTrash,
     command: deletePhoto,
   },
   {
     label: 'Move Photo',
-    icon: IconFileExport as unknown as string,
+    icon: IconFileExport,
     command: movePhoto,
   },
   {
     label: 'Rename Photo',
-    icon: IconEdit as unknown as string,
+    icon: IconEdit,
     command: renamePhoto,
   },
   {
     label: 'Make Album Cover',
-    icon: IconPhotoStar as unknown as string,
+    icon: IconPhotoStar,
     command: makeCoverPhoto,
     visible: !isAlbumCover(photoKey.value),
   },

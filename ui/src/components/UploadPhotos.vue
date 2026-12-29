@@ -17,7 +17,12 @@
         <!-- The album cap, refused here rather than by the server: the upload endpoint
              mints one presigned URL per file and they go out in parallel, so a server-side
              refusal arrives too late to stop the batch. -->
-        <Message v-if="exceedsAlbumCap" class="mb-4" data-test-id="album-cap-message" severity="warn">
+        <Message
+          v-if="exceedsAlbumCap"
+          class="mb-4"
+          data-test-id="album-cap-message"
+          severity="warn"
+        >
           {{ capMessage }}
         </Message>
 
@@ -37,14 +42,24 @@
               <span class="my-2 text-base">
                 or
                 <input
-                  id="file-input"
+                  ref="fileInput"
                   accept="image/png, image/jpeg"
+                  aria-label="Choose photos to upload"
                   class="hidden"
                   multiple
                   type="file"
                   @change="onInputChange"
                 />
-                <label class="cursor-pointer italic underline" for="file-input">browse</label>
+                <!-- Not PrimeVue's FileUpload: it drops files of the wrong type before
+                     emitting them, and the upload store wants those so the preview can
+                     say why each was refused. -->
+                <Button
+                  class="p-0! italic underline"
+                  data-test-id="browse-files-button"
+                  label="browse"
+                  link
+                  @click="fileInput?.click()"
+                />
               </span>
             </span>
             <span class="text-base font-normal">Max file size: 10MB. Only image files allowed</span>
@@ -116,6 +131,7 @@ const { files, isUploading, isCompleteUploading, validFiles, exceedsAlbumCap, ca
   storeToRefs(uploadStore);
 const { addFiles, removeFile, uploadFiles, clearFiles } = uploadStore;
 
+const fileInput = ref<HTMLInputElement | null>(null);
 const isValidDrag = ref(true);
 
 const isValidDragFn = (isValid: boolean) => {
