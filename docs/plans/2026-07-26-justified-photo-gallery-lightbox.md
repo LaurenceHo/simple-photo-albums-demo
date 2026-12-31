@@ -1988,11 +1988,11 @@ Choose one taken on a phone with location services enabled, and note its key.
 
 - [ ] **Step 2: Compare the two URLs**
 
-Using the production CDN base from `ui/.env` line 9 (`https://ik.imagekit.io/oeqc5vsr3tf`):
+Using the production CDN base from `ui/.env` line 9 (`https://ik.imagekit.io/<imagekit-id>`):
 
 ```bash
-curl -s -o with-md.jpg    "https://ik.imagekit.io/oeqc5vsr3tf/<key>?tr=md-true"
-curl -s -o without-md.jpg "https://ik.imagekit.io/oeqc5vsr3tf/<key>"
+curl -s -o with-md.jpg    "https://ik.imagekit.io/<imagekit-id>/<key>?tr=md-true"
+curl -s -o without-md.jpg "https://ik.imagekit.io/<imagekit-id>/<key>"
 ls -l with-md.jpg without-md.jpg
 ```
 
